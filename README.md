@@ -135,3 +135,9 @@ digital-store-platform/
 * `POST /api/admin/products` — 新增數位商品與上傳私有檔案 (`multipart/form-data`)
 * `PATCH /api/admin/products/{id}/toggle` — 切換商品上下架狀態
 * `POST /api/admin/products/{id}/keys` — 批次匯入多行序號庫存
+
+---
+
+## 授權條款
+
+本專題原始碼採用 [MIT License](./LICENSE) 開放授權。第三方套件、素材及其他外部內容不包含在本專題授權內，使用者應自行確認並遵守各自適用的授權條款。
