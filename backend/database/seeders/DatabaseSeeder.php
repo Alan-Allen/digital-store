@@ -53,14 +53,14 @@ class DatabaseSeeder extends Seeder
             'cover_image', 'is_active', 'deleted_at', 'updated_at',
         ]);
 
-        foreach (['PRO-2026-AAAA-1111', 'PRO-2026-BBBB-2222', 'PRO-2026-CCCC-3333'] as $serialCode) {
-            DB::table('product_serial_keys')->updateOrInsert(
-                ['serial_code' => $serialCode],
-                [
-                    'product_id' => 2, 'order_item_id' => null, 'is_sold' => false,
-                    'created_at' => now(), 'updated_at' => now(),
-                ]
-            );
-        }
+        // 只補上不存在的測試序號，避免重跑 seeder 時把已售出的序號重設為未售出。
+        DB::table('product_serial_keys')->insertOrIgnore(
+            collect(['PRO-2026-AAAA-1111', 'PRO-2026-BBBB-2222', 'PRO-2026-CCCC-3333'])
+                ->map(fn (string $serialCode) => [
+                    'product_id' => 2, 'serial_code' => $serialCode, 'order_item_id' => null,
+                    'is_sold' => false, 'created_at' => now(), 'updated_at' => now(),
+                ])
+                ->all()
+        );
     }
 }

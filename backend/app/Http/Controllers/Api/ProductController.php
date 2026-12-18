@@ -36,7 +36,7 @@ class ProductController extends Controller
             ))
             ->where('is_active', true)
             ->latest()
-            ->paginate($request->integer('per_page', 12));
+            ->paginate(min(max($request->integer('per_page', 12), 1), 50));
 
         return response()->json([
             'status' => 'success',
@@ -50,6 +50,7 @@ class ProductController extends Controller
         $product = Product::query()
             ->with('category')
             ->withCount('availableSerialKeys as available_stock')
+            ->where('is_active', true)
             ->findOrFail($id);
 
         return response()->json([

@@ -1,11 +1,14 @@
 <script setup>
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import { useCartStore } from '@/stores/cart'
+import { useToast } from '@/composables/useToast'
 import apiClient from '@/api/axios'
+import { formatPrice, getErrorMessage } from '@/utils/format'
 
 const cart = useCartStore()
 const router = useRouter()
+const toast = useToast()
 const submitting = ref(false)
 
 const handleCheckout = async () => {
@@ -19,11 +22,11 @@ const handleCheckout = async () => {
       })),
     }
     const res = await apiClient.post('/orders', payload)
-    alert(res.data.message)
+    toast.success(res.data.message)
     cart.clearCart()
     router.push('/purchases')
   } catch (err) {
-    alert(err.response?.data?.message || '結帳失敗，請稍後再試')
+    toast.error(getErrorMessage(err, '結帳失敗，請稍後再試'))
   } finally {
     submitting.value = false
   }
@@ -31,57 +34,69 @@ const handleCheckout = async () => {
 </script>
 
 <template>
-  <section class="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-    <h1 class="mb-6 text-3xl font-bold text-[#001137]">我的購物車</h1>
-    <div v-if="cart.items.length === 0" class="grid min-h-72 place-items-center rounded-2xl border border-dashed border-slate-300 bg-white text-slate-500">
-      購物車目前是空的
+  <section>
+    <div class="mb-10 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
+      <div>
+        <p class="eyebrow mb-3">Your Store / Cart</p>
+        <h1 class="page-title">購物車</h1>
+        <p class="page-desc">確認商品與數量，完成結帳後即可取得數位內容。</p>
+      </div>
+      <span class="badge tabular-nums">{{ cart.totalCount }} 件商品</span>
     </div>
-    <div v-else class="grid gap-6 lg:grid-cols-[1fr_280px]">
-      <div class="space-y-3">
-        <article
-          v-for="item in cart.items"
-          :key="item.product_id"
-          class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center"
-        >
-          <div class="grid size-16 shrink-0 place-items-center rounded-xl bg-[#001137] text-lg font-bold text-[#79b8eb]">
-            {{ item.type === 'file' ? '檔案' : '序號' }}
+
+    <div v-if="cart.items.length === 0" class="empty-state">
+      <h2 class="text-lg font-semibold text-neutral-950 dark:text-white">購物車目前是空的</h2>
+      <p class="mt-2 text-[15px] text-neutral-500 dark:text-neutral-400">回到商品目錄，探索你感興趣的數位商品。</p>
+      <RouterLink to="/" class="btn-primary mt-6">瀏覽商品</RouterLink>
+    </div>
+
+    <div v-else class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div class="card divide-y divide-neutral-200 dark:divide-neutral-800">
+        <article v-for="item in cart.items" :key="item.product_id" class="flex flex-wrap items-center gap-4 p-5 sm:flex-nowrap">
+          <div class="grid size-12 shrink-0 place-items-center rounded-md bg-neutral-950 text-xs font-semibold tracking-[.04em] text-white dark:bg-white dark:text-neutral-950">
+            {{ item.type === 'file' ? 'FILE' : 'KEY' }}
           </div>
           <div class="min-w-0 flex-1">
-            <p class="text-xs font-bold text-[#5f9dd6]">{{ item.type === 'file' ? '檔案下載型商品' : '限量序號型商品' }}</p>
-            <h2 class="mt-1 truncate font-bold text-[#172033]">{{ item.name }}</h2>
-            <p class="mt-1 text-sm text-slate-500">NT$ {{ item.price }}</p>
+            <p class="text-[13px] font-medium text-neutral-500 dark:text-neutral-400">{{ item.type === 'file' ? '數位檔案' : '序號商品' }}</p>
+            <h2 class="mt-0.5 truncate text-base font-semibold text-neutral-950 dark:text-white">{{ item.name }}</h2>
+            <p class="mt-1 text-sm text-neutral-600 tabular-nums dark:text-neutral-400">{{ formatPrice(item.price) }}</p>
           </div>
-          <div class="flex items-center gap-3">
-            <input
-              v-if="item.type === 'serial_key'"
-              type="number"
-              min="1"
-              :max="item.max_stock"
-              :value="item.quantity"
-              @change="cart.updateQuantity(item.product_id, Number($event.target.value))"
-              class="h-10 w-20 rounded-lg border border-slate-200 px-3 text-center outline-none focus:border-[#5f9dd6]"
-            />
-            <span v-else class="text-sm text-slate-500">數量 1</span>
-            <button
-              @click="cart.removeItem(item.product_id)"
-              class="h-10 rounded-lg px-3 text-sm text-slate-500 transition hover:bg-red-50 hover:text-red-600"
-            >
-              移除
-            </button>
+          <div class="flex w-full items-center justify-end gap-3 sm:w-auto">
+            <label v-if="item.type === 'serial_key'" class="flex items-center gap-2 text-sm text-neutral-600 dark:text-neutral-400">
+              數量
+              <input
+                type="number"
+                min="1"
+                :max="item.max_stock"
+                :value="item.quantity"
+                @change="cart.updateQuantity(item.product_id, Number($event.target.value))"
+                class="input h-10 w-20 text-center tabular-nums"
+              />
+            </label>
+            <span v-else class="text-sm whitespace-nowrap text-neutral-600 dark:text-neutral-400">數量 1</span>
+            <button @click="cart.removeItem(item.product_id)" class="btn-ghost btn-sm">移除</button>
           </div>
         </article>
       </div>
 
-      <aside class="h-fit rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <p class="text-sm text-slate-500">應付總金額</p>
-        <p class="mt-1 text-3xl font-bold text-[#001137]">NT$ {{ cart.totalAmount }}</p>
-        <button
-          :disabled="submitting"
-          @click="handleCheckout"
-          class="mt-5 h-12 w-full rounded-lg bg-[#5f9dd6] px-4 font-bold text-[#001137] transition hover:bg-[#79b8eb] disabled:cursor-wait disabled:opacity-60"
-        >
-          {{ submitting ? '處理訂單中...' : '確認付款並領取商品' }}
+      <aside class="card order-first p-6 lg:sticky lg:top-24 lg:order-none">
+        <div class="flex items-center justify-between border-b border-neutral-200 pb-4 dark:border-neutral-800">
+          <h2 class="section-title">訂單摘要</h2>
+          <span class="text-sm text-neutral-500 tabular-nums dark:text-neutral-400">{{ cart.items.length }} 項</span>
+        </div>
+        <div class="flex items-center justify-between py-4 text-[15px] text-neutral-600 dark:text-neutral-400">
+          <span>商品數量</span>
+          <strong class="font-semibold text-neutral-950 tabular-nums dark:text-white">{{ cart.totalCount }}</strong>
+        </div>
+        <div class="flex flex-col gap-1 border-t border-neutral-200 py-4 dark:border-neutral-800">
+          <span class="text-sm text-neutral-500 dark:text-neutral-400">應付總金額</span>
+          <strong class="text-[28px] font-semibold tracking-[-.03em] tabular-nums dark:text-white">{{ formatPrice(cart.totalAmount) }}</strong>
+        </div>
+        <button :disabled="submitting" @click="handleCheckout" class="btn-primary h-12 w-full justify-between text-[15px]">
+          {{ submitting ? '正在處理訂單…' : '確認付款並領取' }}
+          <span aria-hidden="true">→</span>
         </button>
+        <p class="mt-3 text-center text-[13px] text-neutral-500 dark:text-neutral-400">數位商品將於訂單完成後提供。</p>
       </aside>
     </div>
   </section>

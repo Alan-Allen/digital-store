@@ -19,4 +19,5 @@ Route::prefix('admin')->group(function () {
     Route::patch('/products/{id}/toggle', [AdminProductController::class, 'toggleActive']);
     Route::post('/products/{id}/keys', [AdminProductController::class, 'importKeys']);
     Route::delete('/products/{id}', [AdminProductController::class, 'destroy']);
+    Route::patch('/products/{id}/restore', [AdminProductController::class, 'restore']);
 });

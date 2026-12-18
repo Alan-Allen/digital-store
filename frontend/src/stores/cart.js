@@ -16,25 +16,27 @@ export const useCartStore = defineStore('cart', () => {
     items.value.reduce((sum, item) => sum + item.price * item.quantity, 0)
   )
 
+  /**
+   * 加入購物車。
+   * @returns {{ ok: boolean, message: string }} 讓畫面決定如何提示使用者
+   */
   function addItem(product) {
     const existing = items.value.find((item) => item.product_id === product.id)
 
     if (existing) {
       if (product.type === 'file') {
-        alert('檔案下載型商品每人限購 1 份，已在購物車中。')
-        return
+        return { ok: false, message: '檔案下載型商品每人限購 1 份，已在購物車中。' }
       }
-      if (existing.quantity < product.available_stock) {
-        existing.quantity++
-      } else {
-        alert('已達該商品目前最大序號庫存數量！')
+      if (existing.quantity >= product.available_stock) {
+        return { ok: false, message: '已達該商品目前最大序號庫存數量。' }
       }
-      return
+      existing.quantity++
+      existing.max_stock = product.available_stock
+      return { ok: true, message: `已將「${product.name}」數量增加為 ${existing.quantity}` }
     }
 
     if (product.type === 'serial_key' && product.available_stock <= 0) {
-      alert('此序號商品已售完！')
-      return
+      return { ok: false, message: '此序號商品已售完。' }
     }
 
     items.value.push({
@@ -45,6 +47,7 @@ export const useCartStore = defineStore('cart', () => {
       max_stock: product.type === 'serial_key' ? product.available_stock : 1,
       quantity: 1,
     })
+    return { ok: true, message: `已將「${product.name}」加入購物車` }
   }
 
   function updateQuantity(productId, quantity) {

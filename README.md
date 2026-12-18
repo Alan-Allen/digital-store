@@ -5,7 +5,7 @@
 ## 系統技術棧
 
 * **後端框架**：Laravel 13 (PHP 8.3+)、RESTful API
-* **前端框架**：Vue 3 (Composition API)、Vite、Pinia、Vue Router、Axios
+* **前端框架**：Vue 3 (Composition API)、Vite、Tailwind CSS v4、Pinia、Vue Router、Axios
 * **資料庫**：MySQL 8.0+
 * **本地開發環境**：Windows Laragon (`http://digital-store-platform.test`)
 * **未來規劃部署環境**：Debian 13 + Docker
@@ -25,11 +25,13 @@ digital-store-platform/
 │   │   └── seeders/
 │   ├── routes/api.php
 │   └── storage/app/private/  # 受保護的私有數位商品檔案目錄
-├── frontend/                 # Vue 3 前端 SPA 專案 (或 digital-store-front)
+├── frontend/                 # Vue 3 前端 SPA 專案
 │   ├── src/
 │   │   ├── api/              # Axios 請求實例與攔截器設定
+│   │   ├── composables/      # 共用組合式函式（Toast 通知、日夜模式切換）
 │   │   ├── router/           # Vue Router 頁面路由
 │   │   ├── stores/           # Pinia 狀態管理 (購物車持久化)
+│   │   ├── utils/            # 金額格式化與 API 錯誤訊息解析
 │   │   └── views/            # 前台大廳、購物車、資產庫與管理後台頁面
 │   └── vite.config.js        # Vite Proxy 跨域轉發設定
 └── README.md
@@ -40,14 +42,15 @@ digital-store-platform/
 ## 核心功能模組
 
 ### 1. 買家前台
-* **數位商品大廳**：支援商品分類篩選、關鍵字即時搜尋，並動態計算限量序號型商品的剩餘可用庫存。
-* **Pinia 購物車**：狀態自動同步至瀏覽器 `localStorage`。檔案下載型商品限制單次購買 1 份，限量序號型商品可依剩餘庫存調整購買數量。
+* **數位商品大廳**：支援商品分類篩選、關鍵字搜尋與分頁瀏覽，並動態計算限量序號型商品的剩餘可用庫存。
+* **Pinia 購物車**：狀態自動同步至瀏覽器 `localStorage`。檔案下載型商品限制單次購買 1 份（前後端雙重驗證），限量序號型商品可依剩餘庫存調整購買數量。
 * **模擬結帳與雙軌自動發貨**：透過資料庫交易（Transaction）與悲觀鎖（`lockForUpdate`）防止高併發超賣序號，付款完成後即時解鎖檔案下載權限並自動鎖定配發序號。
-* **已購數位資產庫**：提供歷史訂單查詢、啟動序號一鍵複製，以及透過後端驗證購買紀錄後的私有檔案安全串流下載。
+* **已購數位資產庫**：提供歷史訂單查詢、啟動序號一鍵複製，以及透過後端驗證購買紀錄後的私有檔案安全串流下載（自動帶入商品名稱作為下載檔名）。
+* **黑白極簡介面與日／夜模式**：採用 Cloudflare 風格黑白極簡視覺與輕量 Toast 提示，右上角提供日／夜模式即時切換（自動讀取系統偏好並記憶於 `localStorage`）。
 
 ### 2. 管理員後台
-* **商品上下架管理**：支援新增檔案下載型或限量序號型商品、上傳實體檔案至私有目錄，以及一鍵切換上下架狀態（啟用 Soft Delete 軟刪除保護歷史訂單關聯）。
-* **序號庫存批次匯入**：支援多行文字輸入，一次批次寫入多組不重複啟動序號並即時更新可用庫存統計。
+* **商品上下架與軟刪除管理**：支援新增檔案下載型（必傳檔案）或限量序號型商品、上傳實體檔案至私有目錄、一鍵切換上下架狀態，以及軟刪除與還原商品（保護歷史訂單關聯）。
+* **序號庫存批次匯入**：支援多行文字輸入，自動過濾空白行與前後空白，一次批次寫入多組不重複啟動序號並即時更新可用庫存統計。
 
 ---
 
@@ -122,8 +125,8 @@ digital-store-platform/
 
 ### 公開存取
 * `GET /api/categories` — 取得所有商品分類
-* `GET /api/products` — 取得上架商品清單（支援 `category_id` 與 `search` 查詢參數）
-* `GET /api/products/{id}` — 取得單一商品詳情
+* `GET /api/products` — 取得上架商品清單（支援 `category_id`、`search`、`page`、`per_page`（1–50）查詢參數）
+* `GET /api/products/{id}` — 取得單一上架商品詳情
 
 ### 買家操作（開發階段預設使用 `user_id = 1`）
 * `GET /api/orders` — 查詢歷史訂單與已配發之序號
@@ -131,10 +134,12 @@ digital-store-platform/
 * `GET /api/order-items/{id}/download` — 驗證訂單權限並串流下載私有數位檔案
 
 ### 管理後台
-* `GET /api/admin/products` — 取得所有商品清單與序號庫存統計
+* `GET /api/admin/products` — 取得所有商品清單（含已軟刪除項目）與序號庫存統計
 * `POST /api/admin/products` — 新增數位商品與上傳私有檔案 (`multipart/form-data`)
 * `PATCH /api/admin/products/{id}/toggle` — 切換商品上下架狀態
 * `POST /api/admin/products/{id}/keys` — 批次匯入多行序號庫存
+* `DELETE /api/admin/products/{id}` — 軟刪除商品
+* `PATCH /api/admin/products/{id}/restore` — 還原已軟刪除之商品
 
 ---
 

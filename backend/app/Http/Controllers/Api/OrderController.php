@@ -45,63 +45,70 @@ class OrderController extends Controller
             fn ($group) => (int) $group->sum('quantity')
         );
 
-        try {
-            $order = DB::transaction(function () use ($items, $userId) {
-                $totalAmount = 0;
+        $order = DB::transaction(function () use ($items, $userId) {
+            $totalAmount = 0;
 
-                $order = Order::create([
-                    'user_id' => $userId,
-                    'order_number' => 'ORD-'.now()->format('YmdHis').'-'.Str::upper(Str::random(6)),
-                    'total_amount' => 0,
-                    'status' => 'paid',
-                    'paid_at' => now(),
-                ]);
+            $order = Order::create([
+                'user_id' => $userId,
+                'order_number' => 'ORD-'.now()->format('YmdHis').'-'.Str::upper(Str::random(6)),
+                'total_amount' => 0,
+                'status' => 'paid',
+                'paid_at' => now(),
+            ]);
 
-                foreach ($items as $productId => $quantity) {
-                    $product = Product::query()
-                        ->where('is_active', true)
-                        ->lockForUpdate()
-                        ->findOrFail($productId);
+            foreach ($items as $productId => $quantity) {
+                $product = Product::query()
+                    ->lockForUpdate()
+                    ->find($productId);
 
-                    $orderItem = OrderItem::create([
-                        'order_id' => $order->id,
-                        'product_id' => $product->id,
-                        'quantity' => $quantity,
-                        'unit_price' => $product->price,
+                if (! $product || ! $product->is_active) {
+                    throw ValidationException::withMessages([
+                        'items' => '購物車中有商品已下架或不存在，請移除後再結帳。',
                     ]);
-
-                    $totalAmount += $product->price * $quantity;
-
-                    if ($product->type === 'serial_key') {
-                        $keys = ProductSerialKey::query()
-                            ->where('product_id', $product->id)
-                            ->where('is_sold', false)
-                            ->lockForUpdate()
-                            ->take($quantity)
-                            ->get();
-
-                        if ($keys->count() < $quantity) {
-                            throw ValidationException::withMessages([
-                                'items' => "商品「{$product->name}」序號庫存不足。",
-                            ]);
-                        }
-
-                        foreach ($keys as $key) {
-                            $key->update([
-                                'is_sold' => true,
-                                'order_item_id' => $orderItem->id,
-                            ]);
-                        }
-                    }
                 }
 
-                $order->update(['total_amount' => $totalAmount]);
+                if ($product->type === 'file' && $quantity > 1) {
+                    throw ValidationException::withMessages([
+                        'items' => "商品「{$product->name}」為檔案下載型商品，每筆訂單限購 1 份。",
+                    ]);
+                }
 
-                return $order->load(['items.product', 'items.serialKeys']);
-            });
-        } catch (ValidationException $exception) {
-            throw $exception;
-        }
+                $orderItem = OrderItem::create([
+                    'order_id' => $order->id,
+                    'product_id' => $product->id,
+                    'quantity' => $quantity,
+                    'unit_price' => $product->price,
+                ]);
+
+                $totalAmount += $product->price * $quantity;
+
+                if ($product->type === 'serial_key') {
+                    $keys = ProductSerialKey::query()
+                        ->where('product_id', $product->id)
+                        ->where('is_sold', false)
+                        ->lockForUpdate()
+                        ->take($quantity)
+                        ->get();
+
+                    if ($keys->count() < $quantity) {
+                        throw ValidationException::withMessages([
+                            'items' => "商品「{$product->name}」序號庫存不足。",
+                        ]);
+                    }
+
+                    foreach ($keys as $key) {
+                        $key->update([
+                            'is_sold' => true,
+                            'order_item_id' => $orderItem->id,
+                        ]);
+                    }
+                }
+            }
+
+            $order->update(['total_amount' => $totalAmount]);
+
+            return $order->load(['items.product', 'items.serialKeys']);
+        });
 
         return response()->json([
             'status' => 'success',
@@ -117,7 +124,7 @@ class OrderController extends Controller
             ->with(['order', 'product'])
             ->findOrFail($id);
 
-        if ($orderItem->order->user_id !== $userId) {
+        if ((int) $orderItem->order->user_id !== (int) $userId) {
             return response()->json([
                 'status' => 'error',
                 'message' => '無權下載此商品',
@@ -141,9 +148,11 @@ class OrderController extends Controller
             ], 404);
         }
 
-        return Storage::disk('local')->download(
-            $orderItem->product->file_path,
-            basename($orderItem->product->file_path)
-        );
+        $filePath = $orderItem->product->file_path;
+        $extension = pathinfo($filePath, PATHINFO_EXTENSION);
+        $downloadName = preg_replace('/[\\\\\/:*?"<>|]+/u', '_', $orderItem->product->name)
+            .($extension !== '' ? '.'.$extension : '');
+
+        return Storage::disk('local')->download($filePath, $downloadName);
     }
 }

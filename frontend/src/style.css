@@ -1,32 +1,141 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
-:root {
-  font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif;
-  color: #172033;
-  background: #f5f7fa;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
+/*
+ * 設計規範：Cloudflare 風格黑白極簡（支援日／夜雙模式）
+ * - 日間：純白背景、1px 細灰框線、黑色主強調
+ * - 夜間：純黑背景 (#0a0a0a)、深灰框線 (#262626)、白色主強調
+ * - 內文 15px，最小字級 12px
+ */
+@theme {
+  --font-sans: Inter, "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
 }
 
-* {
-  box-sizing: border-box;
+@layer base {
+  :root {
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.6;
+    color: #0a0a0a;
+    background: #ffffff;
+    color-scheme: light;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  :root.dark {
+    color: #fafafa;
+    background: #0a0a0a;
+    color-scheme: dark;
+  }
+
+  body {
+    min-width: 320px;
+    min-height: 100vh;
+    margin: 0;
+  }
+
+  button,
+  a,
+  select {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #0a0a0a;
+    outline-offset: 2px;
+  }
+
+  .dark button:focus-visible,
+  .dark a:focus-visible,
+  .dark input:focus-visible,
+  .dark select:focus-visible,
+  .dark textarea:focus-visible {
+    outline-color: #fafafa;
+  }
 }
 
-body {
-  min-width: 320px;
-  min-height: 100vh;
-  margin: 0;
-}
+@layer components {
+  /* 頁首區塊 */
+  .eyebrow {
+    @apply text-xs font-semibold tracking-[.14em] text-neutral-500 uppercase dark:text-neutral-400;
+  }
 
-button,
-input,
-select,
-textarea {
-  font: inherit;
-}
+  .page-title {
+    @apply text-[32px] leading-tight font-semibold tracking-[-.03em] text-neutral-950 sm:text-[40px] dark:text-white;
+  }
 
-button,
-a,
-select {
-  -webkit-tap-highlight-color: transparent;
+  .page-desc {
+    @apply mt-3 text-[15px] leading-relaxed text-neutral-600 dark:text-neutral-400;
+  }
+
+  .section-title {
+    @apply text-lg font-semibold tracking-[-.01em] text-neutral-950 dark:text-white;
+  }
+
+  /* 容器 */
+  .card {
+    @apply rounded-md border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-950;
+  }
+
+  .empty-state {
+    @apply flex min-h-[260px] flex-col items-center justify-center rounded-md border border-dashed border-neutral-300 bg-white p-8 text-center dark:border-neutral-700 dark:bg-neutral-950;
+  }
+
+  /* 按鈕 */
+  .btn,
+  .btn-primary,
+  .btn-secondary,
+  .btn-ghost {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-md border px-4 text-sm font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply border-neutral-950 bg-neutral-950 text-white hover:bg-neutral-800 dark:border-white dark:bg-white dark:text-neutral-950 dark:hover:bg-neutral-200;
+  }
+
+  .btn-secondary {
+    @apply border-neutral-300 bg-white text-neutral-900 hover:border-neutral-400 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:border-neutral-500 dark:hover:bg-neutral-800;
+  }
+
+  .btn-ghost {
+    @apply border-transparent bg-transparent text-neutral-600 hover:bg-neutral-100 hover:text-neutral-950 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-white;
+  }
+
+  .btn-sm {
+    @apply min-h-9 px-3 text-[13px];
+  }
+
+  /* 表單 */
+  .field-label {
+    @apply grid content-start gap-2 text-sm font-medium text-neutral-800 dark:text-neutral-200;
+  }
+
+  .input {
+    @apply h-11 w-full rounded-md border border-neutral-300 bg-white px-3 text-[15px] text-neutral-950 outline-none transition placeholder:text-neutral-400 focus:border-neutral-950 focus:ring-1 focus:ring-neutral-950 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white dark:placeholder:text-neutral-500 dark:focus:border-white dark:focus:ring-white;
+  }
+
+  .field-hint {
+    @apply text-[13px] font-normal text-neutral-500 dark:text-neutral-400;
+  }
+
+  /* 標籤 */
+  .badge {
+    @apply inline-flex items-center gap-1.5 rounded border border-neutral-200 bg-neutral-50 px-2.5 py-0.5 text-xs font-medium whitespace-nowrap text-neutral-700 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300;
+  }
+
+  .alert-error {
+    @apply flex items-center justify-between gap-4 rounded-md border border-neutral-950 bg-white px-4 py-3 text-sm text-neutral-950 dark:border-white dark:bg-neutral-950 dark:text-white;
+  }
 }
