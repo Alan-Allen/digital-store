@@ -15,9 +15,14 @@ use Illuminate\Validation\ValidationException;
 
 class OrderController extends Controller
 {
-    public function index()
+    private function currentUserId(Request $request): int
     {
-        $userId = auth()->id() ?? 1;
+        return $request->user()->id;
+    }
+
+    public function index(Request $request)
+    {
+        $userId = $this->currentUserId($request);
 
         $orders = Order::query()
             ->with(['items.product', 'items.serialKeys'])
@@ -40,7 +45,7 @@ class OrderController extends Controller
             'items.*.quantity' => ['required', 'integer', 'min:1'],
         ]);
 
-        $userId = auth()->id() ?? 1;
+        $userId = $this->currentUserId($request);
         $items = collect($validated['items'])->groupBy('product_id')->map(
             fn ($group) => (int) $group->sum('quantity')
         );
@@ -117,9 +122,9 @@ class OrderController extends Controller
         ], 201);
     }
 
-    public function download(int $id)
+    public function download(Request $request, int $id)
     {
-        $userId = auth()->id() ?? 1;
+        $userId = $this->currentUserId($request);
         $orderItem = OrderItem::query()
             ->with(['order', 'product'])
             ->findOrFail($id);

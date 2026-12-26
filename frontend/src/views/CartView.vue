@@ -2,17 +2,24 @@
 import { ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useCartStore } from '@/stores/cart'
+import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/composables/useToast'
 import apiClient from '@/api/axios'
 import { formatPrice, getErrorMessage } from '@/utils/format'
 
 const cart = useCartStore()
+const auth = useAuthStore()
 const router = useRouter()
 const toast = useToast()
 const submitting = ref(false)
 
 const handleCheckout = async () => {
   if (cart.items.length === 0) return
+  if (!auth.isAuthenticated) {
+    toast.error('請先登入後再結帳')
+    router.push({ path: '/login', query: { redirect: '/cart' } })
+    return
+  }
   submitting.value = true
   try {
     const payload = {

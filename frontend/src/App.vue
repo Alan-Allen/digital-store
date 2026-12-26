@@ -1,13 +1,17 @@
 <script setup>
 import { computed } from 'vue'
-import { RouterLink, RouterView, useRoute } from 'vue-router'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { useCartStore } from '@/stores/cart'
+import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/composables/useToast'
 import { useTheme } from '@/composables/useTheme'
 
 const cart = useCartStore()
+const auth = useAuthStore()
 const route = useRoute()
-const { toasts } = useToast()
+const router = useRouter()
+const toast = useToast()
+const { toasts } = toast
 const { isDark, toggleTheme } = useTheme()
 
 const icons = {
@@ -17,29 +21,44 @@ const icons = {
   grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1" />',
 }
 
-const navGroups = [
-  {
-    label: '商店',
-    items: [
-      { to: '/', name: 'home', label: '商品', icon: icons.home },
-      { to: '/cart', name: 'cart', label: '購物車', icon: icons.cart, badge: true },
-      { to: '/purchases', name: 'purchases', label: '已購資產', icon: icons.library },
-    ],
-  },
-  {
-    label: '管理',
-    items: [
-      { to: '/admin/products', name: 'admin-products', label: '商品管理', icon: icons.grid },
-    ],
-  },
-]
+const navGroups = computed(() => {
+  const groups = [
+    {
+      label: '商店',
+      items: [
+        { to: '/', name: 'home', label: '商品', icon: icons.home },
+        { to: '/cart', name: 'cart', label: '購物車', icon: icons.cart, badge: true },
+        { to: '/purchases', name: 'purchases', label: '已購資產', icon: icons.library },
+      ],
+    },
+  ]
+
+  if (auth.isAdmin) {
+    groups.push({
+      label: '管理',
+      items: [
+        { to: '/admin/products', name: 'admin-products', label: '管理後台', icon: icons.grid },
+      ],
+    })
+  }
+
+  return groups
+})
 
 const pageTitle = computed(() => ({
   home: '商品總覽',
   cart: '購物車',
   purchases: '已購資產',
   'admin-products': '商品管理',
+  login: '登入',
+  register: '註冊',
 }[route.name] || '數位商品平台'))
+
+const handleLogout = async () => {
+  await auth.logout()
+  toast.success('已登出')
+  router.push('/')
+}
 </script>
 
 <template>
@@ -51,22 +70,32 @@ const pageTitle = computed(() => ({
           <span class="text-base font-semibold tracking-[-.02em]">數位商品<span class="ml-1 font-normal text-neutral-500 dark:text-neutral-400">平台</span></span>
         </RouterLink>
 
-        <!-- 行動版右上角日夜模式切換 -->
-        <button
-          type="button"
-          @click="toggleTheme"
-          :aria-label="isDark ? '切換為日間模式' : '切換為夜間模式'"
-          :title="isDark ? '切換為日間模式' : '切換為夜間模式'"
-          class="inline-flex size-9 items-center justify-center rounded-md border border-neutral-300 bg-white text-neutral-800 transition-colors hover:bg-neutral-100 md:hidden dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800"
-        >
-          <svg v-if="isDark" class="size-[18px] fill-none stroke-current stroke-[1.6]" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="4" />
-            <path stroke-linecap="round" d="M12 2.5v2M12 19.5v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2.5 12h2M19.5 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
-          </svg>
-          <svg v-else class="size-[18px] fill-none stroke-current stroke-[1.6]" viewBox="0 0 24 24" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 14.25A8.25 8.25 0 0 1 9.75 3.75a8.25 8.25 0 1 0 10.5 10.5Z" />
-          </svg>
-        </button>
+        <!-- 行動版右上角登入狀態與日夜模式切換 -->
+        <div class="flex items-center gap-1.5 md:hidden">
+          <template v-if="auth.isAuthenticated">
+            <span class="max-w-[96px] truncate text-xs text-neutral-600 dark:text-neutral-300">{{ auth.user?.name }}</span>
+            <button type="button" @click="handleLogout" class="btn-ghost btn-sm min-h-9 px-2 text-xs">登出</button>
+          </template>
+          <template v-else>
+            <RouterLink to="/login" class="btn-ghost btn-sm min-h-9 px-2 text-xs">登入</RouterLink>
+            <RouterLink to="/register" class="btn-primary btn-sm min-h-9 px-2.5 text-xs">註冊</RouterLink>
+          </template>
+          <button
+            type="button"
+            @click="toggleTheme"
+            :aria-label="isDark ? '切換為日間模式' : '切換為夜間模式'"
+            :title="isDark ? '切換為日間模式' : '切換為夜間模式'"
+            class="inline-flex size-9 items-center justify-center rounded-md border border-neutral-300 bg-white text-neutral-800 transition-colors hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800"
+          >
+            <svg v-if="isDark" class="size-[18px] fill-none stroke-current stroke-[1.6]" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path stroke-linecap="round" d="M12 2.5v2M12 19.5v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2.5 12h2M19.5 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+            </svg>
+            <svg v-else class="size-[18px] fill-none stroke-current stroke-[1.6]" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 14.25A8.25 8.25 0 0 1 9.75 3.75a8.25 8.25 0 1 0 10.5 10.5Z" />
+            </svg>
+          </button>
+        </div>
       </div>
 
       <nav class="flex gap-1 overflow-x-auto md:mt-8 md:block md:space-y-7 md:overflow-visible" aria-label="主要導覽">
@@ -100,8 +129,14 @@ const pageTitle = computed(() => ({
       <header class="z-10 hidden h-16 items-center justify-between border-b border-neutral-200 bg-white/90 px-6 backdrop-blur transition-colors md:sticky md:top-0 md:flex lg:px-10 dark:border-neutral-800 dark:bg-[#0a0a0a]/90">
         <div class="text-[15px] font-semibold text-neutral-950 dark:text-white">{{ pageTitle }}</div>
         <div class="flex items-center gap-3">
-          <span class="text-sm text-neutral-500 dark:text-neutral-400">測試買家</span>
-          <span class="grid size-8 place-items-center rounded-full border border-neutral-300 bg-white text-xs font-semibold text-neutral-700 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200" aria-hidden="true">DS</span>
+          <template v-if="auth.isAuthenticated">
+            <span class="text-sm text-neutral-600 dark:text-neutral-300">{{ auth.user?.name }}</span>
+            <button type="button" @click="handleLogout" class="btn-ghost btn-sm">登出</button>
+          </template>
+          <template v-else>
+            <RouterLink to="/login" class="btn-ghost btn-sm">登入</RouterLink>
+            <RouterLink to="/register" class="btn-primary btn-sm">註冊</RouterLink>
+          </template>
           <!-- 桌面版右上角日夜模式切換 -->
           <button
             type="button"

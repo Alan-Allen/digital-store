@@ -8,6 +8,8 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 class DatabaseSeeder extends Seeder
 {
@@ -18,10 +20,22 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        User::query()->updateOrCreate(
+        app()[PermissionRegistrar::class]->forgetCachedPermissions();
+
+        Role::firstOrCreate(['name' => 'customer', 'guard_name' => 'web']);
+        Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'web']);
+
+        $buyer = User::query()->updateOrCreate(
             ['email' => 'buyer@example.com'],
             ['id' => 1, 'name' => '測試買家', 'password' => Hash::make('password')]
         );
+        $buyer->syncRoles(['customer']);
+
+        $admin = User::query()->updateOrCreate(
+            ['email' => 'admin@example.com'],
+            ['name' => '測試管理員', 'password' => Hash::make('password')]
+        );
+        $admin->syncRoles(['admin']);
 
         DB::table('categories')->upsert([
             ['id' => 1, 'name' => '數位電子書', 'slug' => 'ebooks', 'created_at' => now(), 'updated_at' => now()],
